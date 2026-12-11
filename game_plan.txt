@@ -1,0 +1,10 @@
+PUSH AND PULL (P&P)tf
+lends its self well to puzzel games
+
+1 - you are a black/white hole
+2 - platformer where you can P&P the platforms
+3 - the one block game where you have to remove one important block
+4-
+
+final idea for quick test 
+platformer wher you can switch between being a black/ white hole to move the game elements
