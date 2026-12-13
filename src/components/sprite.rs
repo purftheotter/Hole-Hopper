@@ -8,14 +8,14 @@ pub struct Sprite {
 }
 
 impl Sprite {
-    pub fn new(assets: &Assets, texture_id: String) -> Sprite {
-        let texture = assets.get_texture(&texture_id).unwrap();
+    pub fn new(assets: &Assets, texture_id: String) -> Option<Sprite> {
+        let texture = assets.get_texture(&texture_id)?;
         let width = texture.query().width;
         let height = texture.query().height;
-        Sprite {
+        Some(Sprite {
             texture_id,
             width,
             height
-        }
+        })
     }
 }

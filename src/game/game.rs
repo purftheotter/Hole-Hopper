@@ -1,4 +1,3 @@
-use rand::random;
 use rapier2d::prelude::*;
 
 use std::time::Instant;
@@ -24,13 +23,12 @@ pub struct Game {
     pub slots: Vec<Slot>,
     pub free_slots: Vec<u32>,
     pub player_id: Option<EntityId>,
-    pub game_seed: u32,
     pub fps_text: String,
 }
 
 impl Game {
     pub fn new() -> Result<Self, String> {
-        let physics_world = PhysicsWorld::new(Vec2::ZERO);
+        let physics_world = PhysicsWorld::new(Vec2::new(0.0, 9.81));
 
         //Initialize sdl2
         let sdl_context = sdl2::init()?;
@@ -66,7 +64,7 @@ impl Game {
                 canvas,
                 assets,
                 ttf_context,
-                16.0,
+                12.0,
                 0.1,
             );
 
@@ -75,8 +73,6 @@ impl Game {
 
         //entities
         let entities = vec![];
-
-        let game_seed:u32 = random();
 
         let slots = vec![];
 
@@ -92,7 +88,6 @@ impl Game {
             running: true,
             debug_mode:false,
             player_id: None,
-            game_seed,
             slots,
             free_slots,
             fps_text,
@@ -110,7 +105,13 @@ impl Game {
             &texture_creator,
             "background",
             "assets/textures/background.png"
-            )?;
+        )?;
+
+        self.render_context.assets.load_texture(
+            &texture_creator,
+            "player",
+            "assets/textures/player.png"
+        )?;
 
         Ok(())
     }
@@ -131,13 +132,39 @@ impl Game {
 
     pub fn load_world(
         &mut self,
-        ) -> Result<(), String> {
+    ) -> Result<(), String> {
+        let player = spawn_player(
+            Pose2::new(Vec2::ZERO, 0.0),
+            &mut self.physics_world.rigid_body_set,
+            &mut self.physics_world.collider_set,
+            &self.render_context.assets
+        );
+
+        self.add_entity(player, true);
+
+        let test_platform = create_platform(
+            SharedShape::convex_polyline(vec![
+                Vec2::new(2.0, 1.0),
+                Vec2::new(-2.0, 1.0),
+                Vec2::new(-2.0, -1.0),
+                Vec2::new(2.0, -1.0),
+            ]).unwrap(),
+            true,
+            false,
+            vec![Vec2::new(0.0, 5.0)],
+            None,
+            2.0,
+            &mut self.physics_world.rigid_body_set,
+            &mut self.physics_world.collider_set,
+            &self.render_context.assets,
+        );
+
+        self.add_entity(test_platform, false);
 
         Ok(())
     }
 
     pub fn run(&mut self) -> Result<(), String> {
-
         self.load_textures()?;
 
         self.load_fonts()?;
@@ -151,8 +178,8 @@ impl Game {
         //setup for making the loop run at a consistent rate and fps monitor
         let mut last_frame = Instant::now();
         let refresh = self.render_context.canvas.window()
-    .display_mode().map(|m| m.refresh_rate).unwrap_or(60);
-let (mut frames, mut worst, mut timer) = (0u32, 0.0f32, 0.0f32);
+            .display_mode().map(|m| m.refresh_rate).unwrap_or(60);
+        let (mut frames, mut worst, mut timer) = (0u32, 0.0f32, 0.0f32);
 
         while self.running {
             
@@ -168,6 +195,8 @@ let (mut frames, mut worst, mut timer) = (0u32, 0.0f32, 0.0f32);
             
             self.physics_world.step(dt);
 
+            self.sync_position();
+
             self.update_camera_pos();
 
             self.render().expect("Render Failed");
@@ -181,6 +210,16 @@ let (mut frames, mut worst, mut timer) = (0u32, 0.0f32, 0.0f32);
         }
 
         Ok(())
+    }
+
+    pub fn sync_position(&mut self) {
+        for entity in self.entities.iter_mut() {
+            let rigid_body = 
+                self.physics_world.rigid_body_set
+                .get(entity.rigid_body_handle)
+                .unwrap();
+            entity.position = *rigid_body.position();
+        }
     }
 
     pub fn update_screen_size(&mut self) {
@@ -239,13 +278,11 @@ let (mut frames, mut worst, mut timer) = (0u32, 0.0f32, 0.0f32);
 
     pub fn render(
         &mut self,
-        ) -> Result<(), String> {
+    ) -> Result<(), String> {
         self.render_context.render_bg("background", 1.0, 5.0)?;
 
         for entity in self.entities.iter_mut() {
-            match entity.entity_type {
-                _ => {}
-            }
+            entity.render(&mut self.render_context);
         }
 
         Ok(())
@@ -317,7 +354,7 @@ let (mut frames, mut worst, mut timer) = (0u32, 0.0f32, 0.0f32);
     pub fn get_entity(&self, id: EntityId) -> Option<&Entity> {
         self.entities.get(self.index_of(id)?)
     }
-    
+    #[allow(unused)]
     pub fn get_mut_entity(
         &mut self,
         id: EntityId
@@ -325,7 +362,7 @@ let (mut frames, mut worst, mut timer) = (0u32, 0.0f32, 0.0f32);
         let index = self.index_of(id)?;
         self.entities.get_mut(index)
     }
-
+    #[allow(unused)]
     pub fn remove_entity(&mut self, id: EntityId) -> Option<Entity> {
         let index = self.index_of(id)?;
         let removed = self.entities.swap_remove(index);

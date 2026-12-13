@@ -5,7 +5,6 @@ use sdl2::gfx::primitives::DrawRenderer;
 use sdl2::pixels::Color;
 
 use crate::render_context::RenderContext;
-use crate::core::*;
 
 
 pub fn render_ws_line(render_context: &mut RenderContext, start: &Vec2, end: &Vec2, color: Color) -> Result<(), String> {

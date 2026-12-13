@@ -8,7 +8,6 @@ mod system_utils;
 mod core;
 use game::game::Game;
 fn main() -> Result<(), String> {
-
     let mut game = Game::new()?;
 
     game.run()?;
