@@ -8,10 +8,40 @@ use crate::entity::Entity;
 
 
 pub fn player_input(
-    _keyboard_state: &KeyboardState,
-    _player: &mut Entity
+    keyboard_state: &KeyboardState,
+    player: &mut Entity
 ) {
+    let player = player.player_component.as_mut().unwrap();
 
+    player.input.zero();
+
+    if keyboard_state.is_scancode_pressed(Scancode::W) 
+        || keyboard_state.is_scancode_pressed(Scancode::Up) {
+        player.input.jump = true;
+    }
+
+    if keyboard_state.is_scancode_pressed(Scancode::A) 
+        || keyboard_state.is_scancode_pressed(Scancode::Left)
+    {
+        player.input.lr -= 50.0;
+    }
+
+    if keyboard_state.is_scancode_pressed(Scancode::S) 
+        || keyboard_state.is_scancode_pressed(Scancode::Down)
+    {
+        player.input.to_normal = true;
+    }
+
+    if keyboard_state.is_scancode_pressed(Scancode::D)
+        || keyboard_state.is_scancode_pressed(Scancode::Right)
+    {
+        player.input.lr += 50.0;
+    }
+
+    if keyboard_state.is_scancode_pressed(Scancode::Space) 
+    {
+        player.input.jump = true;
+    }
 }
 
 pub fn exiting_and_debug_input(

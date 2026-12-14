@@ -11,6 +11,7 @@ use crate::rendering::debug::*;
 use crate::physics_world::PhysicsWorld;
 use crate::game::input::*;
 use crate::entity::*;
+use crate::systems::player_movement::apply_player_movement;
 
 
 pub struct Game {
@@ -192,6 +193,7 @@ impl Game {
             self.update_screen_size();
 
             self.handle_input();
+            self.update_player();
             
             self.physics_world.step(dt);
 
@@ -264,6 +266,13 @@ impl Game {
         );
     }
 
+    pub fn update_player(&mut self) {
+        let player_id = self.player_id.unwrap().clone();
+        let player_index = self.index_of(player_id).unwrap();
+        let player = &mut self.entities[player_index];
+        apply_player_movement(player, &mut self.physics_world);
+    }
+
     pub fn update_camera_pos(&mut self) {
         let Some(pos) = self.player_id
             .and_then(|id| self.get_entity(id))
@@ -289,7 +298,6 @@ impl Game {
     }
 
     pub fn debug_render(&mut self) -> Result<(), String> {
-
         if !self.debug_mode {
             return Ok(())
         }
@@ -311,7 +319,7 @@ impl Game {
                 entity,
                 &self.physics_world,
                 &mut self.render_context
-                )?
+            )?
         }
 
         Ok(())  
@@ -354,6 +362,7 @@ impl Game {
     pub fn get_entity(&self, id: EntityId) -> Option<&Entity> {
         self.entities.get(self.index_of(id)?)
     }
+
     #[allow(unused)]
     pub fn get_mut_entity(
         &mut self,
@@ -362,6 +371,7 @@ impl Game {
         let index = self.index_of(id)?;
         self.entities.get_mut(index)
     }
+
     #[allow(unused)]
     pub fn remove_entity(&mut self, id: EntityId) -> Option<Entity> {
         let index = self.index_of(id)?;

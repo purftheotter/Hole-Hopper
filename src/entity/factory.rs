@@ -16,6 +16,7 @@ pub fn spawn_player(
     assets: &Assets,
 ) -> Entity {
     let rigid_body = RigidBodyBuilder::dynamic()
+        .lock_rotations()
         .pose(spawn_pos)
         .build();
 

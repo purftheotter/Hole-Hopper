@@ -1,4 +1,6 @@
-use crate::components::sprite::Sprite;
+use rapier2d::math::Vec2;
+
+use crate::{components::sprite::Sprite, entity::Entity, physics_world::{self, PhysicsWorld}};
 
 
 
@@ -11,15 +13,15 @@ pub enum PlayerForm {
 
 #[derive(Debug, Clone, Copy)]
 pub struct PlayerInput {
-    jump: bool,
-    lr: f32,
-    to_normal: bool,
-    to_blackhole: bool,
-    to_whitehole: bool,
+    pub jump: bool,
+    pub lr: f32,
+    pub to_normal: bool,
+    pub to_blackhole: bool,
+    pub to_whitehole: bool,
 }
 
 impl PlayerInput {
-    const fn zero(&mut self) { 
+    pub const fn zero(&mut self) { 
         self.jump = false;
         self.lr = 0.0;
         self.to_normal = false;
@@ -44,5 +46,4 @@ pub struct PlayerComponent{
     pub input: PlayerInput,
     pub sprite: Sprite,
 }
-
 

@@ -6,6 +6,7 @@ mod physics_world;
 mod rendering;
 mod system_utils;
 mod core;
+mod systems;
 use game::game::Game;
 fn main() -> Result<(), String> {
     let mut game = Game::new()?;
