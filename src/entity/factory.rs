@@ -11,37 +11,35 @@ use crate::components::player::PlayerForm;
 //spawning functions here
 pub fn spawn_player(
     spawn_pos:Pose2,
-    rigid_body_set: &mut RigidBodySet,
-    collider_set: &mut ColliderSet,
     assets: &Assets,
 ) -> Entity {
-    let rigid_body = RigidBodyBuilder::dynamic()
-        .lock_rotations()
-        .pose(spawn_pos)
-        .build();
 
-    let rigid_body_handle = rigid_body_set.insert(rigid_body);
+    let controller = rapier2d::control::KinematicCharacterController {
+        slide: true,
+        max_slope_climb_angle: 60.0f32.to_radians(),
+        ..Default::default()
+    };
+
+    let hitbox = SharedShape::cuboid(1.0, 3.0);
 
     let sprite = Sprite::new(assets, "player".to_string()).unwrap();
 
     let player_entity = Entity {
-        position: spawn_pos,
         entity_type: EntityType::Player,
         player_component: Some(
-            player::PlayerComponent { 
+            player::PlayerComponent {
+                controller,
+                hitbox,
+                position: spawn_pos,
+                grounded: false,
                 form: PlayerForm::Normal,
                 input: PlayerInput::new(),
                 sprite,
             }
         ),
         id: EntityId::PLACEHOLDER,
-        rigid_body_handle: rigid_body_handle,
         platform_component: None,
     };
-
-    let collider = ColliderBuilder::new(SharedShape::ball(3.0));
-
-    collider_set.insert_with_parent(collider, rigid_body_handle, rigid_body_set);
 
     player_entity
 }
@@ -53,21 +51,19 @@ pub fn create_platform(
     positions: Vec<Vec2>,
     cycle_length: Option<f32>,
     respawn_time: f32,
-    rigid_body_set: &mut RigidBodySet,
-    collider_set: &mut ColliderSet,
-    assets: &Assets,
 ) -> Entity {
-    let rigid_body = RigidBodyBuilder::fixed()
-        .translation(positions[0])
-        .build();
-
-    let rigid_body_handle = rigid_body_set.insert(rigid_body);
+    let controller = rapier2d::control::KinematicCharacterController {
+        slide: true,
+        max_slope_climb_angle: 60.0f32.to_radians(),
+        ..Default::default()
+    };
 
     let platform = Entity {
-        position: Pose2::new(positions[0], 0.0),
         entity_type: EntityType::Platform,
         platform_component: Some(PlatformComponent {
-            shape,
+            controller,
+            position: Pose2::new(positions[0], 0.0),
+            shape: shape.clone(),
             destroyable,
             moving,
             positions,
@@ -78,14 +74,8 @@ pub fn create_platform(
             cooldown_remaining: respawn_time,
         }),
         id: EntityId::PLACEHOLDER,
-        rigid_body_handle: rigid_body_handle,
         player_component: None,
     };
-
-    
-    let collider = ColliderBuilder::new(SharedShape::ball(3.0));
-
-    collider_set.insert_with_parent(collider, rigid_body_handle, rigid_body_set);
 
     platform
 }

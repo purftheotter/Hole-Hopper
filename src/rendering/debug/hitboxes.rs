@@ -9,7 +9,7 @@ use crate::rendering::debug::*;
 use crate::physics_world::PhysicsWorld;
 use crate::entity::Entity;
 
-const HITBOX_COLOR:Color = to_gfx(Color::RGB(0, 255, 0));
+const HITBOX_COLOR:Color = to_gfx(Color::RGB(255, 255, 255));
 const INTACT_COLOR:Color = to_gfx(Color::RGB(0, 255, 255));
 const DESTEROYED_COLOR:Color = to_gfx(Color::RGB(255, 10, 10));
 
@@ -18,7 +18,7 @@ pub fn render_hitbox(
     physics_world:&PhysicsWorld,
     render_context: &mut RenderContext,
 ) ->Result<(), String> {
-
+    /*
     let entity_rigid_body = 
         physics_world.rigid_body_set
             .get(entity.rigid_body_handle)
@@ -78,13 +78,13 @@ pub fn render_hitbox(
                 )?
             }
 
-            _ => {}
+            _ => { println!("fial")}
             
         }
     }
+    */
 
     Ok(())
-
 }
 
 

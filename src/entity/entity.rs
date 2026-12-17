@@ -35,10 +35,6 @@ pub enum EntityType {
 pub struct Entity {
     pub id: EntityId,
 
-    pub rigid_body_handle: RigidBodyHandle,
-
-    pub position: Pose2,
-
     pub entity_type: EntityType,
 
     pub player_component: Option<PlayerComponent>,

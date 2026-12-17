@@ -1,6 +1,6 @@
-use rapier2d::math::Vec2;
+use rapier2d::{control::KinematicCharacterController, geometry::SharedShape, math::Pose};
 
-use crate::{components::sprite::Sprite, entity::Entity, physics_world::{self, PhysicsWorld}};
+use crate::{components::sprite::Sprite};
 
 
 
@@ -42,6 +42,10 @@ impl PlayerInput {
 
 #[derive(Debug, Clone)]
 pub struct PlayerComponent{
+    pub controller: KinematicCharacterController,
+    pub position: Pose,
+    pub hitbox: SharedShape,
+    pub grounded: bool,
     pub form: PlayerForm,
     pub input: PlayerInput,
     pub sprite: Sprite,

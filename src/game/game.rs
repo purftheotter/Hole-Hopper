@@ -29,7 +29,7 @@ pub struct Game {
 
 impl Game {
     pub fn new() -> Result<Self, String> {
-        let physics_world = PhysicsWorld::new(Vec2::new(0.0, 9.81));
+        let physics_world = PhysicsWorld::new(Vec2::new(0.0, 50.0));
 
         //Initialize sdl2
         let sdl_context = sdl2::init()?;
@@ -135,9 +135,7 @@ impl Game {
         &mut self,
     ) -> Result<(), String> {
         let player = spawn_player(
-            Pose2::new(Vec2::ZERO, 0.0),
-            &mut self.physics_world.rigid_body_set,
-            &mut self.physics_world.collider_set,
+            Pose2::new(Vec2::new(0.0, -10.0), 0.0),
             &self.render_context.assets
         );
 
@@ -145,19 +143,16 @@ impl Game {
 
         let test_platform = create_platform(
             SharedShape::convex_polyline(vec![
-                Vec2::new(2.0, 1.0),
-                Vec2::new(-2.0, 1.0),
-                Vec2::new(-2.0, -1.0),
-                Vec2::new(2.0, -1.0),
+                Vec2::new(20.0, 1.0),
+                Vec2::new(-20.0, 1.0),
+                Vec2::new(-20.0, -1.0),
+                Vec2::new(20.0, -1.0),
             ]).unwrap(),
             true,
             false,
             vec![Vec2::new(0.0, 5.0)],
             None,
             2.0,
-            &mut self.physics_world.rigid_body_set,
-            &mut self.physics_world.collider_set,
-            &self.render_context.assets,
         );
 
         self.add_entity(test_platform, false);
@@ -193,11 +188,9 @@ impl Game {
             self.update_screen_size();
 
             self.handle_input();
-            self.update_player();
+            self.update_player(dt);
             
             self.physics_world.step(dt);
-
-            self.sync_position();
 
             self.update_camera_pos();
 
@@ -212,16 +205,6 @@ impl Game {
         }
 
         Ok(())
-    }
-
-    pub fn sync_position(&mut self) {
-        for entity in self.entities.iter_mut() {
-            let rigid_body = 
-                self.physics_world.rigid_body_set
-                .get(entity.rigid_body_handle)
-                .unwrap();
-            entity.position = *rigid_body.position();
-        }
     }
 
     pub fn update_screen_size(&mut self) {
@@ -266,17 +249,17 @@ impl Game {
         );
     }
 
-    pub fn update_player(&mut self) {
+    pub fn update_player(&mut self, dt: f32) {
         let player_id = self.player_id.unwrap().clone();
         let player_index = self.index_of(player_id).unwrap();
         let player = &mut self.entities[player_index];
-        apply_player_movement(player, &mut self.physics_world);
+        apply_player_movement(player, &mut self.physics_world, dt);
     }
 
     pub fn update_camera_pos(&mut self) {
         let Some(pos) = self.player_id
             .and_then(|id| self.get_entity(id))
-            .map(|e| e.position)
+            .map(|e| e.player_component.as_ref().unwrap().position)
         else {
             return;
         };
@@ -302,8 +285,6 @@ impl Game {
             return Ok(())
         }
 
-        println!("debug render");
-
         render_text_cached(
             &mut self.render_context,
             "fps",
@@ -319,7 +300,7 @@ impl Game {
                 entity,
                 &self.physics_world,
                 &mut self.render_context
-            )?
+            )?;
         }
 
         Ok(())  
@@ -386,15 +367,6 @@ impl Game {
         slot.index = None;
         slot.generation = slot.generation.wrapping_add(1);
         self.free_slots.push(id.slot);
-
-        self.physics_world.rigid_body_set.remove(
-            removed.rigid_body_handle,
-            &mut self.physics_world.island_manager,
-            &mut self.physics_world.collider_set,
-            &mut self.physics_world.impulse_joint_set,
-            &mut self.physics_world.multibody_joint_set,
-            true,
-        );
 
         if self.player_id == Some(id) {
             self.player_id = None;

@@ -23,7 +23,7 @@ pub fn player_input(
     if keyboard_state.is_scancode_pressed(Scancode::A) 
         || keyboard_state.is_scancode_pressed(Scancode::Left)
     {
-        player.input.lr -= 50.0;
+        player.input.lr -= 5.0;
     }
 
     if keyboard_state.is_scancode_pressed(Scancode::S) 
@@ -35,7 +35,7 @@ pub fn player_input(
     if keyboard_state.is_scancode_pressed(Scancode::D)
         || keyboard_state.is_scancode_pressed(Scancode::Right)
     {
-        player.input.lr += 50.0;
+        player.input.lr += 5.0;
     }
 
     if keyboard_state.is_scancode_pressed(Scancode::Space) 

@@ -1,7 +1,9 @@
-use rapier2d::{geometry::SharedShape, math::Vec2};
+use rapier2d::{control::KinematicCharacterController, geometry::SharedShape, math::{Pose, Vec2}};
 
 #[derive(Debug)]
 pub struct PlatformComponent {
+    pub controller: KinematicCharacterController,
+    pub position: Pose,
     pub shape: SharedShape,
     pub destroyable: bool,
     pub moving: bool,
