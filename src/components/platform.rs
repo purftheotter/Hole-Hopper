@@ -1,10 +1,10 @@
-use rapier2d::{control::KinematicCharacterController, geometry::SharedShape, math::{Pose, Vec2}};
+use rapier2d::{control::KinematicCharacterController, geometry::{ColliderHandle, SharedShape}, math::{Pose, Vec2}};
 
 #[derive(Debug)]
 pub struct PlatformComponent {
     pub controller: KinematicCharacterController,
     pub position: Pose,
-    pub shape: SharedShape,
+    pub collider_handle: ColliderHandle,
     pub destroyable: bool,
     pub moving: bool,
     pub positions: Vec<Vec2>,

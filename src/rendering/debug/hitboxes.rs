@@ -1,43 +1,19 @@
-use rapier2d::prelude::*;
-use crate::core::*;
-
+use rapier2d::geometry::TypedShape;
 use sdl2::pixels::Color;
 
 use crate::render_context::RenderContext;
 use crate::rendering::debug::*;
 
 use crate::physics_world::PhysicsWorld;
-use crate::entity::Entity;
 
-const HITBOX_COLOR:Color = to_gfx(Color::RGB(255, 255, 255));
-const INTACT_COLOR:Color = to_gfx(Color::RGB(0, 255, 255));
-const DESTEROYED_COLOR:Color = to_gfx(Color::RGB(255, 10, 10));
+const HITBOX_COLOR:Color = Color::RGB(0, 255, 0);
 
 pub fn render_hitbox(
-    entity: &Entity,
     physics_world:&PhysicsWorld,
     render_context: &mut RenderContext,
 ) ->Result<(), String> {
-    /*
-    let entity_rigid_body = 
-        physics_world.rigid_body_set
-            .get(entity.rigid_body_handle)
-            .unwrap();
 
-    let entity_collider_handles:&[ColliderHandle] = 
-        entity_rigid_body.colliders();
-
-    let mut entity_colliders = vec![];
-
-    for collider_handle in entity_collider_handles {
-        entity_colliders
-            .push(physics_world
-                .collider_set
-                .get(*collider_handle)
-                .unwrap());
-    }
-
-    for collider in entity_colliders {
+    for (_handle, collider) in physics_world.collider_set.iter() {
         if collider.is_sensor() {continue;}
         let shape = collider.shape();
         
@@ -69,6 +45,15 @@ pub fn render_hitbox(
                 )?
             }
 
+            TypedShape::Cuboid(cuboid) => {
+                render_cuboid(
+                    render_context,
+                    collider.position(),
+                    cuboid,
+                    HITBOX_COLOR
+                )?
+            }
+
             TypedShape::Compound(compound) =>{
                 render_compound(
                     render_context,
@@ -78,11 +63,10 @@ pub fn render_hitbox(
                 )?
             }
 
-            _ => { println!("fial")}
+            _ => { println!("No render functoin for shape")}
             
         }
     }
-    */
 
     Ok(())
 }

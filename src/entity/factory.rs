@@ -5,22 +5,29 @@ use crate::components::player::PlayerInput;
 use crate::components::sprite::Sprite;
 use crate::components::*;
 use crate::entity::*;
+use crate::physics_world::collision_groups::*;
 use crate::rendering::Assets;
 use crate::components::player::PlayerForm;
 
 //spawning functions here
 pub fn spawn_player(
     spawn_pos:Pose2,
+    collider_set: &mut ColliderSet,
     assets: &Assets,
 ) -> Entity {
-
     let controller = rapier2d::control::KinematicCharacterController {
         slide: true,
         max_slope_climb_angle: 60.0f32.to_radians(),
+        offset: rapier2d::control::CharacterLength::Absolute(0.01),
         ..Default::default()
     };
 
-    let hitbox = SharedShape::cuboid(1.0, 3.0);
+    let collider = 
+        ColliderBuilder::new(SharedShape::cuboid(1.0, 3.0))
+        .collision_groups(player_groups())
+        .build();
+
+    let collider_handle = collider_set.insert(collider);
 
     let sprite = Sprite::new(assets, "player".to_string()).unwrap();
 
@@ -29,7 +36,7 @@ pub fn spawn_player(
         player_component: Some(
             player::PlayerComponent {
                 controller,
-                hitbox,
+                collider_handle,
                 position: spawn_pos,
                 grounded: false,
                 form: PlayerForm::Normal,
@@ -51,19 +58,28 @@ pub fn create_platform(
     positions: Vec<Vec2>,
     cycle_length: Option<f32>,
     respawn_time: f32,
+    collider_set: &mut ColliderSet,
 ) -> Entity {
     let controller = rapier2d::control::KinematicCharacterController {
         slide: true,
         max_slope_climb_angle: 60.0f32.to_radians(),
+        offset: rapier2d::control::CharacterLength::Absolute(0.01),
         ..Default::default()
     };
+
+    let collider = ColliderBuilder::new(shape)
+        .collision_groups(platform_groups())
+        .position(Pose2::new(positions[0], 0.0))
+        .build();
+
+    let collider_handle = collider_set.insert(collider);
 
     let platform = Entity {
         entity_type: EntityType::Platform,
         platform_component: Some(PlatformComponent {
             controller,
             position: Pose2::new(positions[0], 0.0),
-            shape: shape.clone(),
+            collider_handle,
             destroyable,
             moving,
             positions,

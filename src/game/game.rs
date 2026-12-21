@@ -13,6 +13,7 @@ use crate::game::input::*;
 use crate::entity::*;
 use crate::systems::player_movement::apply_player_movement;
 
+//NOTE TO SELF player collider is wacky
 
 pub struct Game {
     pub render_context: RenderContext,
@@ -136,23 +137,20 @@ impl Game {
     ) -> Result<(), String> {
         let player = spawn_player(
             Pose2::new(Vec2::new(0.0, -10.0), 0.0),
-            &self.render_context.assets
+            &mut self.physics_world.collider_set,
+            &self.render_context.assets,
         );
 
         self.add_entity(player, true);
 
         let test_platform = create_platform(
-            SharedShape::convex_polyline(vec![
-                Vec2::new(20.0, 1.0),
-                Vec2::new(-20.0, 1.0),
-                Vec2::new(-20.0, -1.0),
-                Vec2::new(20.0, -1.0),
-            ]).unwrap(),
+            SharedShape::cuboid(20.0, 2.0),
             true,
             false,
-            vec![Vec2::new(0.0, 5.0)],
+            vec![Vec2::new(0.0, 0.0)],
             None,
             2.0,
+            &mut self.physics_world.collider_set
         );
 
         self.add_entity(test_platform, false);
@@ -274,7 +272,7 @@ impl Game {
         self.render_context.render_bg("background", 1.0, 5.0)?;
 
         for entity in self.entities.iter_mut() {
-            entity.render(&mut self.render_context);
+            entity.render(&mut self.render_context, &self.physics_world.collider_set)?;
         }
 
         Ok(())
@@ -295,13 +293,10 @@ impl Game {
             10.0,
         )?;
 
-        for entity in self.entities.iter(){
-            render_hitbox(
-                entity,
-                &self.physics_world,
-                &mut self.render_context
-            )?;
-        }
+        render_hitbox(
+            &self.physics_world,
+            &mut self.render_context
+        )?;
 
         Ok(())  
     }

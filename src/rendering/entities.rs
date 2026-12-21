@@ -1,12 +1,12 @@
 use sdl2::pixels::Color;
 use sdl2::rect::*;
 
-use rapier2d::geometry::TypedShape;
+use rapier2d::geometry::{ColliderSet, TypedShape};
 
 use crate::entity::*;
 
 use crate::render_context::RenderContext;
-use crate::rendering::debug::{render_ball, render_convex_polygon, render_triangle};
+use crate::rendering::debug::*;
 
 pub fn render_player(
     entity: &Entity,
@@ -51,11 +51,14 @@ const PLATFORM_COLOR:Color = Color::RGB(0, 255, 0);
 
 pub fn render_platform(
     entity: &Entity,
+    collider_set: &ColliderSet,
     render_context: &mut RenderContext,
 ) -> Result<(), String> {
     if let Some(platform_component) = &entity.platform_component {
-            let pose = &platform_component.position;
-        match platform_component.shape.as_typed_shape() {
+        let pose = &platform_component.position;
+        let platform_collider = 
+            collider_set.get(platform_component.collider_handle).unwrap();
+        match platform_collider.shape().as_typed_shape() {
             TypedShape::Triangle(triangle) => {
                 render_triangle(render_context, pose, triangle, PLATFORM_COLOR)?
             }
@@ -64,6 +67,9 @@ pub fn render_platform(
             }
             TypedShape::Ball(ball) => {
                 render_ball(render_context, pose, ball, PLATFORM_COLOR)?
+            }
+            TypedShape::Cuboid(cuboid) => {
+                render_cuboid(render_context, pose, cuboid, PLATFORM_COLOR)?
             }
             _ => {return Result::Err("No renderer for platform shape".to_string());}
         }

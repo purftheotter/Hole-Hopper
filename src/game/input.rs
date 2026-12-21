@@ -15,15 +15,15 @@ pub fn player_input(
 
     player.input.zero();
 
-    if keyboard_state.is_scancode_pressed(Scancode::W) 
-        || keyboard_state.is_scancode_pressed(Scancode::Up) {
+    if (keyboard_state.is_scancode_pressed(Scancode::W) 
+        || keyboard_state.is_scancode_pressed(Scancode::Up)) && player.grounded {
         player.input.jump = true;
     }
 
     if keyboard_state.is_scancode_pressed(Scancode::A) 
         || keyboard_state.is_scancode_pressed(Scancode::Left)
     {
-        player.input.lr -= 5.0;
+        player.input.lr += -1.0;
     }
 
     if keyboard_state.is_scancode_pressed(Scancode::S) 
@@ -35,10 +35,10 @@ pub fn player_input(
     if keyboard_state.is_scancode_pressed(Scancode::D)
         || keyboard_state.is_scancode_pressed(Scancode::Right)
     {
-        player.input.lr += 5.0;
+        player.input.lr += 1.0;
     }
 
-    if keyboard_state.is_scancode_pressed(Scancode::Space) 
+    if keyboard_state.is_scancode_pressed(Scancode::Space) && player.grounded
     {
         player.input.jump = true;
     }

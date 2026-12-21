@@ -1,5 +1,4 @@
-use rapier2d::dynamics::RigidBodyHandle;
-use rapier2d::math::Pose2;
+use rapier2d::geometry::ColliderSet;
 
 use crate::components::platform::PlatformComponent;
 use crate::components::player::PlayerComponent;
@@ -43,13 +42,13 @@ pub struct Entity {
 }
 
 impl Entity {
-    pub fn render(&self, render_context: &mut RenderContext) {
+    pub fn render(&self, render_context: &mut RenderContext, collider_set: &ColliderSet) -> Result<(), String> {
         match self.entity_type {
             EntityType::Player => {
-                render_player(&self, render_context);
+                render_player(&self, render_context)
             }
             EntityType::Platform => {
-                render_platform(&self, render_context);
+                render_platform(&self, collider_set, render_context)
             }
         }
     }
