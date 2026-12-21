@@ -1,4 +1,4 @@
-use rapier2d::{control::KinematicCharacterController, geometry::{ColliderHandle, SharedShape}, math::Pose};
+use rapier2d::{control::KinematicCharacterController, geometry::ColliderHandle, math::{Pose, Vec2}};
 
 use crate::{components::sprite::Sprite};
 
@@ -44,6 +44,7 @@ impl PlayerInput {
 pub struct PlayerComponent{
     pub controller: KinematicCharacterController,
     pub position: Pose,
+    pub velocity: Vec2,
     pub collider_handle: ColliderHandle,
     pub grounded: bool,
     pub form: PlayerForm,

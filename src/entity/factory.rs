@@ -38,6 +38,7 @@ pub fn spawn_player(
                 controller,
                 collider_handle,
                 position: spawn_pos,
+                velocity: Vec2::ZERO,
                 grounded: false,
                 form: PlayerForm::Normal,
                 input: PlayerInput::new(),

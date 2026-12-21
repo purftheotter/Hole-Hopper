@@ -11,9 +11,8 @@ use crate::rendering::debug::*;
 use crate::physics_world::PhysicsWorld;
 use crate::game::input::*;
 use crate::entity::*;
-use crate::systems::player_movement::apply_player_movement;
-
-//NOTE TO SELF player collider is wacky
+use crate::systems::player_movement::apply_player_inputs;
+use crate::systems::player_movement::apply_player_velocity;
 
 pub struct Game {
     pub render_context: RenderContext,
@@ -251,7 +250,8 @@ impl Game {
         let player_id = self.player_id.unwrap().clone();
         let player_index = self.index_of(player_id).unwrap();
         let player = &mut self.entities[player_index];
-        apply_player_movement(player, &mut self.physics_world, dt);
+        apply_player_inputs(player, dt);
+        apply_player_velocity(player, &mut self.physics_world, dt);
     }
 
     pub fn update_camera_pos(&mut self) {
