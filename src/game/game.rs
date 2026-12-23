@@ -9,7 +9,8 @@ use crate::render_context::RenderContext;
 use crate::rendering::*;
 use crate::rendering::debug::*;
 use crate::physics_world::PhysicsWorld;
-use crate::game::input::*;
+use crate::game::input::*; 
+use crate::assets::level::*;
 use crate::entity::*;
 use crate::systems::player_movement::apply_player_inputs;
 use crate::systems::player_movement::apply_player_velocity;
@@ -128,31 +129,33 @@ impl Game {
             )?;
 
         Ok(())
-
     }
 
-    pub fn load_world(
+    pub fn load_level(
         &mut self,
+        level: Level,
     ) -> Result<(), String> {
+        if !self.entities.is_empty() {
+            let entity_ids: Vec<_> = self.entities.iter().map(|e| e.id).collect();
+            for entity_id in entity_ids {
+                self.remove_entity(entity_id);
+            }
+        }
+
         let player = spawn_player(
-            Pose2::new(Vec2::new(0.0, -10.0), 0.0),
+            Pose2::new(level.player_spawn_point, 0.0),
             &mut self.physics_world.collider_set,
             &self.render_context.assets,
         );
 
         self.add_entity(player, true);
 
-        let test_platform = create_platform(
-            SharedShape::cuboid(20.0, 2.0),
-            true,
-            false,
-            vec![Vec2::new(0.0, 0.0)],
-            None,
-            2.0,
-            &mut self.physics_world.collider_set
-        );
-
-        self.add_entity(test_platform, false);
+        for raw_platform in level.platforms {
+            let platform_component = 
+                raw_platform.build(&mut self.physics_world.collider_set);
+            let platform = create_platform_with_component(platform_component);
+            self.add_entity(platform, false);
+        }
 
         Ok(())
     }
@@ -162,13 +165,15 @@ impl Game {
 
         self.load_fonts()?;
 
-        self.load_world()?;
+        let level = import_level("assets/levels/test.json").map_err(|e| e.to_string())?;
+       
+        self.load_level(level)?;
 
         println!("renderer: {}", self.render_context.canvas.info().name);
 
         self.update_screen_size();
 
-        //setup for making the loop run at a consistent rate and fps monitor
+        //setup for dt and fps monitor
         let mut last_frame = Instant::now();
         let refresh = self.render_context.canvas.window()
             .display_mode().map(|m| m.refresh_rate).unwrap_or(60);

@@ -80,8 +80,6 @@ pub fn apply_player_velocity(
             player_component.velocity.x *= 0.90;
         }
 
-        println!("vel: {:?}",player_component.velocity);
-        println!("pos: {:?}",player_component.position.translation);
     }
 }
 

@@ -7,6 +7,7 @@ mod rendering;
 mod system_utils;
 mod core;
 mod systems;
+mod assets;
 use game::game::Game;
 fn main() -> Result<(), String> {
     let mut game = Game::new()?;

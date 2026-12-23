@@ -1,0 +1,1 @@
+{"player_spawn_point":[0.0,-10.0],"end_point":[10.0,20.0],"platforms":[{"destroyable":false,"moving":false,"positions":[[0.0,0.0]],"cycle_length":null,"respawn_length":0.0,"shape":{"Cuboid":{"half_extents":[20.0,2.0]}}}]}

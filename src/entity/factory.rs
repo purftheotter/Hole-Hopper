@@ -1,4 +1,5 @@
 use rapier2d::prelude::*;
+use serde_json::map::Entry;
 
 use crate::components::platform::PlatformComponent;
 use crate::components::player::PlayerInput;
@@ -58,7 +59,7 @@ pub fn create_platform(
     moving: bool,
     positions: Vec<Vec2>,
     cycle_length: Option<f32>,
-    respawn_time: f32,
+    respawn_length: f32,
     collider_set: &mut ColliderSet,
 ) -> Entity {
     let controller = rapier2d::control::KinematicCharacterController {
@@ -87,13 +88,28 @@ pub fn create_platform(
             cycle_offset: if moving { Some(0.0) } else { None },
             cycle_length,
             destroyed: false,
-            respawn_time,
-            cooldown_remaining: respawn_time,
+            respawn_length,
+            respawn_time_remaining: respawn_length,
         }),
         id: EntityId::PLACEHOLDER,
         player_component: None,
     };
 
     platform
+}
+
+pub fn create_platform_with_component(
+    platform_component: PlatformComponent,
+) -> Entity {
+
+    let platform = Entity {
+        entity_type: EntityType::Platform,
+        platform_component: Some(platform_component),
+        id: EntityId::PLACEHOLDER,
+        player_component: None,
+    };
+
+    platform
+
 }
 
