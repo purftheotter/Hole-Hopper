@@ -1,5 +1,4 @@
 use rapier2d::prelude::*;
-use serde_json::map::Entry;
 
 use crate::components::platform::PlatformComponent;
 use crate::components::player::PlayerInput;
@@ -20,6 +19,7 @@ pub fn spawn_player(
         slide: true,
         max_slope_climb_angle: 60.0f32.to_radians(),
         offset: rapier2d::control::CharacterLength::Absolute(0.01),
+        up: -Vec2::NEG_Y,
         ..Default::default()
     };
 
@@ -41,6 +41,7 @@ pub fn spawn_player(
                 position: spawn_pos,
                 velocity: Vec2::ZERO,
                 grounded: false,
+                standing_on: None,
                 form: PlayerForm::Normal,
                 input: PlayerInput::new(),
                 sprite,
@@ -53,12 +54,14 @@ pub fn spawn_player(
     player_entity
 }
 
+#[allow(unused)]
 pub fn create_platform(
     shape: SharedShape,
     destroyable: bool,
     moving: bool,
     positions: Vec<Vec2>,
     cycle_length: Option<f32>,
+    speed: Option<f32>,
     respawn_length: f32,
     collider_set: &mut ColliderSet,
 ) -> Entity {
@@ -85,8 +88,11 @@ pub fn create_platform(
             destroyable,
             moving,
             positions,
-            cycle_offset: if moving { Some(0.0) } else { None },
+            next_pos_index: 0,
             cycle_length,
+            cycle_offset: if moving { Some(0.0) } else { None },
+            speed,
+            displacement: Vec2::ZERO,
             destroyed: false,
             respawn_length,
             respawn_time_remaining: respawn_length,

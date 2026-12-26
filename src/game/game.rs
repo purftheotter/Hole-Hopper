@@ -5,6 +5,7 @@ use std::time::Instant;
 use sdl2::EventPump;
 use sdl2::ttf::*;
 
+use crate::components::platform::RawPlatformComponent;
 use crate::render_context::RenderContext;
 use crate::rendering::*;
 use crate::rendering::debug::*;
@@ -13,7 +14,7 @@ use crate::game::input::*;
 use crate::assets::level::*;
 use crate::entity::*;
 use crate::systems::player_movement::apply_player_inputs;
-use crate::systems::player_movement::apply_player_velocity;
+use crate::systems::player_movement::apply_player_movement;
 
 pub struct Game {
     pub render_context: RenderContext,
@@ -160,12 +161,62 @@ impl Game {
         Ok(())
     }
 
+    fn create_level(&mut self) -> Result<(), String> {
+        let level = Level {
+            player_spawn_point: Vec2::ZERO,
+            end_point: Vec2::new(10.0, 0.0),
+            platforms: vec![
+                RawPlatformComponent {
+                    destroyable: true,
+                    moving: true,
+                    positions: vec![
+                        Vec2::new(0.0, 6.0),
+                        Vec2::new(10.0, 6.0),
+                    ],
+                    cycle_length: Some(4.0),
+                    speed: Some(10.0),
+                    respawn_length: 2.0,
+                    shape: crate::components::platform::PlatformShape::cuboid(Vec2::new(20.0, 2.0)),
+                },
+                RawPlatformComponent {
+                    destroyable: true,
+                    moving: false,
+                    positions: vec![
+                        Vec2::new(0.0, 11.0)
+                    ],
+                    cycle_length: None,
+                    speed: None,
+                    respawn_length: 4.0,
+                    shape: crate::components::platform::PlatformShape::cuboid(Vec2::new(40.0, 2.0))
+                },
+                RawPlatformComponent {
+                    destroyable: true,
+                    moving: false,
+                    positions: vec![
+                        Vec2::new(0.0, -7.0)
+                    ],
+                    cycle_length: None,
+                    speed: None,
+                    respawn_length: 4.0,
+                    shape: crate::components::platform::PlatformShape::cuboid(Vec2::new(40.0, 2.0))
+                }
+
+            ]
+        };
+
+        export_level_to_file(&level, "assets/levels/level_1.json")?;
+
+        Ok(())
+    }
+
     pub fn run(&mut self) -> Result<(), String> {
         self.load_textures()?;
 
         self.load_fonts()?;
 
-        let level = import_level("assets/levels/test.json").map_err(|e| e.to_string())?;
+        self.create_level()?;
+
+        let level = import_level("assets/levels/level_1.json").map_err(|e| e.to_string())?;
        
         self.load_level(level)?;
 
@@ -188,6 +239,8 @@ impl Game {
             last_frame = current_frame;
 
             self.update_screen_size();
+
+            self.update_platforms(dt);
 
             self.handle_input();
             self.update_player(dt);
@@ -251,12 +304,31 @@ impl Game {
         );
     }
 
+    pub fn update_platforms(&mut self, dt: f32) {
+        for entity in self.entities.iter_mut() {
+            if let Some(platform_component) = &mut entity.platform_component {
+                platform_component.update(dt, &mut self.physics_world);
+            }
+        }
+
+    }
+
     pub fn update_player(&mut self, dt: f32) {
-        let player_id = self.player_id.unwrap().clone();
-        let player_index = self.index_of(player_id).unwrap();
-        let player = &mut self.entities[player_index];
-        apply_player_inputs(player, dt);
-        apply_player_velocity(player, &mut self.physics_world, dt);
+        if let Some(player_id) = self.player_id {
+            let player_index = self.index_of(player_id).unwrap();
+            
+            let platform_movement = self.entities[player_index]
+                .player_component.as_ref()
+                .and_then(|p| p.standing_on)
+                .and_then(|handle| self.entities.iter()
+                    .filter_map(|entity| entity.platform_component.as_ref())
+                    .find(|p| p.collider_handle == handle))
+                .map_or(Vec2::ZERO, |p| p.displacement);
+
+            let player = &mut self.entities[player_index];
+            apply_player_inputs(player, dt);
+            apply_player_movement(player, &mut self.physics_world, platform_movement, dt);
+        }
     }
 
     pub fn update_camera_pos(&mut self) {

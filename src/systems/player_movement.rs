@@ -41,14 +41,18 @@ pub fn apply_player_inputs(
     }
 }
 
-pub fn apply_player_velocity(
+pub fn apply_player_movement(
     entity: &mut Entity,
     physics_world: &mut PhysicsWorld,
+    platform_movement: Vec2,
     dt: f32,
 ) {
     if let Some(player_component) = &mut entity.player_component{
 
-        let player_collider = physics_world.collider_set.get(player_component.collider_handle).unwrap();
+        let movement = (player_component.velocity * dt) + platform_movement;
+
+        let player_collider =
+            physics_world.collider_set.get(player_component.collider_handle).unwrap();
 
         let ouput = player_component.controller.move_shape(
             dt,
@@ -61,12 +65,13 @@ pub fn apply_player_velocity(
                     .exclude_collider(player_component.collider_handle)),
                 player_collider.shape(),
             &player_component.position,
-            player_component.velocity * dt,
+            movement,
             |_| {}
         );
 
-        player_component.position.translation = 
-            player_component.position.translation + ouput.translation;
+        player_component.position.translation += ouput.translation;
+
+
 
         {
             let player_collider = physics_world.collider_set.get_mut(player_component.collider_handle).unwrap();
@@ -78,8 +83,35 @@ pub fn apply_player_velocity(
         if player_component.grounded && player_component.velocity.y >= 0.0 {
             player_component.velocity.y = 0.0;
             player_component.velocity.x *= 0.90;
+
+            let filter = rapier2d::pipeline::QueryFilter::default()
+                .groups(player_groups())
+                .exclude_collider(player_component.collider_handle);
+            let queries = physics_world.broad_phase.as_query_pipeline(
+                physics_world.narrow_phase.query_dispatcher(),
+                &physics_world.rigid_body_set,
+                &physics_world.collider_set,
+                filter
+            );
+            let shape =
+                physics_world.collider_set[player_component.collider_handle].shape();
+            player_component.standing_on = queries
+                .cast_shape(
+                    &player_component.position,
+                    Vec2::Y,
+                    shape,
+                    rapier2d::parry::query::ShapeCastOptions::with_max_time_of_impact(0.1),
+                )
+                .map(|(handle, _)| handle);
         }
 
+        if movement.x > ouput.translation.x {
+            player_component.velocity.y = 0.0;
+            player_component.grounded = false;
+        }else if movement.x < ouput.translation.x {
+            player_component.velocity.y = 0.0;
+            player_component.grounded = false;
+        }
     }
 }
 

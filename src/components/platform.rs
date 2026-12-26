@@ -2,7 +2,9 @@ use serde::{Serialize, Deserialize};
 
 use rapier2d::{control::KinematicCharacterController, geometry::{Collider, ColliderBuilder, ColliderHandle, ColliderSet}, math::{Pose, Pose2, Vec2}};
 
-#[derive(Debug)]
+use crate::physics_world::{PhysicsWorld, collision_groups::platform_groups};
+
+#[derive(Debug)] #[allow(unused)]
 pub struct PlatformComponent {
     pub controller: KinematicCharacterController,
     pub position: Pose,
@@ -10,24 +12,81 @@ pub struct PlatformComponent {
     pub destroyable: bool,
     pub moving: bool,
     pub positions: Vec<Vec2>,
-    pub cycle_offset: Option<f32>,
+    pub next_pos_index: usize,
     pub cycle_length: Option<f32>,
+    pub cycle_offset: Option<f32>,
+    pub speed: Option<f32>,
+    pub displacement: Vec2,
     pub destroyed: bool,
     pub respawn_length: f32,
     pub respawn_time_remaining: f32,
 }
 
 impl PlatformComponent {
-    pub fn update(&mut self, dt: f32) {
+    pub fn update(
+        &mut self,
+        dt: f32,
+        physics_world: &mut PhysicsWorld
+    ) {
         if self.destroyed {
             self.respawn_time_remaining += dt;
 
             if self.respawn_time_remaining >= self.respawn_length {
                 self.destroyed = false;
+                self.respawn_time_remaining = 0.0;
             }
         }
-        if self.moving && self.cycle_length.is_some() {
-            self.cycle_length = Some((self.cycle_length.unwrap() + dt) % self.cycle_length.unwrap());
+        self.displacement = Vec2::ZERO;
+        if self.moving {
+            let length = self.cycle_length.unwrap();
+            let elapsed = self.cycle_offset.unwrap() + dt;
+            let t = (elapsed / length).min(1.0);
+
+            let count = self.positions.len();
+            let prev_index = (self.next_pos_index + count - 1) % count;
+
+            let destination = self.positions[prev_index]
+                .lerp(self.positions[self.next_pos_index], t);
+            let delta_destination = destination - self.position.translation;
+
+            let platform_collider = 
+                physics_world.collider_set.get(self.collider_handle).unwrap();
+                
+            let ouput = self.controller.move_shape(
+                dt,
+                &physics_world.broad_phase.as_query_pipeline(
+                    physics_world.narrow_phase.query_dispatcher(),
+                    &physics_world.rigid_body_set,
+                    &physics_world.collider_set,
+                    rapier2d::pipeline::QueryFilter::default()
+                        .groups(platform_groups())
+                        .exclude_collider(self.collider_handle)
+                ),
+                platform_collider.shape(),
+                &self.position,
+                delta_destination,
+                |_| {}
+            );
+
+            let prev_pos = self.position.translation;
+
+            self.position.translation += ouput.translation;
+
+            self.displacement = self.position.translation - prev_pos;
+
+            {
+                let platform_collider = physics_world.collider_set.get_mut(self.collider_handle).unwrap();
+                platform_collider.set_position(self.position);
+            }
+
+            if t >= 1.0 {
+                self.next_pos_index = (self.next_pos_index + 1) % count;
+                self.cycle_offset = Some(0.0);
+            } else {
+                self.cycle_offset = Some(elapsed);
+            }
+            
+            println!("{:?} c: {:?}", self.position.translation, t);
         }
     }
 }
@@ -38,6 +97,7 @@ pub struct RawPlatformComponent{
     pub moving: bool,
     pub positions: Vec<Vec2>,
     pub cycle_length: Option<f32>,
+    pub speed: Option<f32>,
     pub respawn_length: f32,
     pub shape: PlatformShape,
 }
@@ -65,8 +125,11 @@ impl RawPlatformComponent {
             destroyable: self.destroyable,
             moving: self.moving,
             positions: self.positions,
-            cycle_offset: if self.moving { Some(0.0) } else { None },
+            next_pos_index: 0,
             cycle_length: self.cycle_length,
+            cycle_offset: if self.moving { Some(0.0) } else { None },
+            speed: self.speed,
+            displacement: Vec2::ZERO,
             destroyed: false,
             respawn_length: self.respawn_length,
             respawn_time_remaining: self.respawn_length,
@@ -94,7 +157,7 @@ pub enum PlatformShape {
         p3: Vec2,
     }
 }
-
+#[allow(unused)]
 impl PlatformShape {
     pub fn cuboid(half_extents: Vec2) -> PlatformShape {
         PlatformShape::Cuboid { half_extents }
