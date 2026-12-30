@@ -1,5 +1,5 @@
 use serde::{Serialize, Deserialize};
-use rapier2d::{control::KinematicCharacterController, geometry::{ActiveCollisionTypes, Collider, ColliderBuilder, ColliderHandle, ColliderSet}, math::{Pose, Pose2, Vec2}};
+use rapier2d::{control::KinematicCharacterController, geometry::{ActiveCollisionTypes, Collider, ColliderBuilder, ColliderHandle, ColliderSet}, math::{Pose, Pose2, Vec2}, pipeline::QueryFilter};
 
 use crate::{components::player::PlayerForm, physics_world::PhysicsWorld};
 
@@ -62,66 +62,75 @@ impl PlatformComponent {
                 .lerp(self.positions[self.next_pos_index], elapsed / length);
         }
 
-        if !self.destroyable {
-            let mut new_pose = self.position;
-            new_pose.translation += self.offset;
-            self.displacement = new_pose.translation - current;
+        let strength = match player_form {
+            PlayerForm::BlackHole => 1.0,  
+            PlayerForm::WhiteHole => -1.0,
+            PlayerForm::Normal => 0.0,
+        };
 
-            physics_world
-                .collider_set
-                .get_mut(self.collider_handle)
-                .unwrap()
-                .set_position(new_pose);
+        if self.destroyable && strength != 0.0 {
+            let effector = physics_world.collider_set.get(*effector_handle).unwrap();
+            let effector_position = effector.translation();
 
-            return;
-        }
+            if physics_world.narrow_phase
+                .intersection_pair(*effector_handle, self.collider_handle) == Some(true)
+            {
+                let radius = effector.shape().as_ball().unwrap().radius;
 
-        let mut t = 0.0;
+                let platform = physics_world.collider_set.get(self.collider_handle).unwrap();
+                let closest = platform
+                    .shape()
+                    .project_point(platform.position(), effector_position, true)
+                    .point;
 
-        let effector = physics_world.collider_set.get(*effector_handle).unwrap();
-        let effector_position = effector.translation();
+                let distance = closest.distance(effector_position);
+                let t = (1.0 - distance / radius).clamp(0.0, 1.0);
+                let amount = (t * strength * dt).min(1.0);
 
-
-        if physics_world.narrow_phase.intersection_pair(*effector_handle, self.collider_handle) == Some(true) {
-            let radius = effector.shape().as_ball().unwrap().radius;
-
-            let platform = physics_world.collider_set.get(self.collider_handle).unwrap();
-            let closest = platform
-                .shape()
-                .project_point(platform.position(), effector_position, true)
-                .point;
-
-            let distance = closest.distance(effector_position);
-            t =  ((1.0 - distance / radius) / 10.0).clamp(0.0, 1.0);
-
-        }
-
-        let current = self.position.translation + self.offset;
-
-        match player_form {
-            PlayerForm::BlackHole => {
-                let bh_strenght = 4.5;
-                let amount = (t * bh_strenght * dt).min(2.0);
-
-                self.offset = 
-                    current.lerp(effector_position, amount)
-                        - self.position.translation;
-
-                self.offset = self.offset.lerp(Vec2::ZERO, 0.01) 
-                        - self.position.translation;
-            }
-            PlayerForm::Normal | PlayerForm::WhiteHole => {
-                self.offset = self.offset.lerp(Vec2::ZERO, 0.01);
+                self.offset = current.lerp(effector_position, amount) - self.position.translation;
             }
         }
+
+        self.offset = self.offset.lerp(Vec2::ZERO, 0.005);
+        let desired = self.position.translation + self.offset - current;
+
+        let own_handle = self.collider_handle;
+        let effector_handle = *effector_handle;
+        let not_self_or_effector =
+            |handle: ColliderHandle, _: &Collider| handle != own_handle && handle != effector_handle;
+        let filter = QueryFilter::default()
+            .exclude_sensors()
+            .predicate(&not_self_or_effector);
+
+        let movement = {
+            let queries = physics_world.broad_phase.as_query_pipeline(
+                physics_world.narrow_phase.query_dispatcher(),
+                &physics_world.rigid_body_set,
+                &physics_world.collider_set,
+                filter,
+            );
+            let platform = physics_world.collider_set.get(own_handle).unwrap();
+
+            self.controller.move_shape(
+                dt,
+                &queries,
+                platform.shape(),
+                platform.position(),
+                desired,
+                |_| {},
+            )
+        };
+
+        let actual = current + movement.translation;
+        self.offset = actual - self.position.translation;
+        self.displacement = movement.translation;
 
         let mut new_pose = self.position;
-        new_pose.translation += self.offset;
-        self.displacement = new_pose.translation - current;
+        new_pose.translation = actual;
 
         physics_world
             .collider_set
-            .get_mut(self.collider_handle)
+            .get_mut(own_handle)
             .unwrap()
             .set_position(new_pose);
     }
