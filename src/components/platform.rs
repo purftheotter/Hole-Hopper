@@ -1,8 +1,7 @@
 use serde::{Serialize, Deserialize};
+use rapier2d::{control::KinematicCharacterController, geometry::{ActiveCollisionTypes, Collider, ColliderBuilder, ColliderHandle, ColliderSet}, math::{Pose, Pose2, Vec2}};
 
-use rapier2d::{control::KinematicCharacterController, geometry::{Collider, ColliderBuilder, ColliderHandle, ColliderSet}, math::{Pose, Pose2, Vec2}};
-
-use crate::physics_world::{PhysicsWorld, collision_groups::platform_groups};
+use crate::{components::player::PlayerForm, physics_world::PhysicsWorld};
 
 #[derive(Debug)] #[allow(unused)]
 pub struct PlatformComponent {
@@ -12,6 +11,7 @@ pub struct PlatformComponent {
     pub destroyable: bool,
     pub moving: bool,
     pub positions: Vec<Vec2>,
+    pub offset: Vec2,
     pub next_pos_index: usize,
     pub cycle_length: Option<f32>,
     pub cycle_offset: Option<f32>,
@@ -22,11 +22,17 @@ pub struct PlatformComponent {
     pub respawn_time_remaining: f32,
 }
 
+//offset is the offset caused by the player
+//position is not the actual position of the platform it is just where it should be in the cycle
+//to get the actual position you add offset and position
+
 impl PlatformComponent {
     pub fn update(
         &mut self,
         dt: f32,
-        physics_world: &mut PhysicsWorld
+        physics_world: &mut PhysicsWorld,
+        effector_handle: &ColliderHandle,
+        player_form: &PlayerForm,
     ) {
         if self.destroyed {
             self.respawn_time_remaining += dt;
@@ -36,58 +42,88 @@ impl PlatformComponent {
                 self.respawn_time_remaining = 0.0;
             }
         }
-        self.displacement = Vec2::ZERO;
+
+        let current = self.position.translation + self.offset;
+
         if self.moving {
             let length = self.cycle_length.unwrap();
-            let elapsed = self.cycle_offset.unwrap() + dt;
-            let t = (elapsed / length).min(1.0);
-
             let count = self.positions.len();
+            let mut elapsed = self.cycle_offset.unwrap() + dt;
+
+            while elapsed >= length {
+                elapsed -= length;
+                self.next_pos_index = (self.next_pos_index + 1) % count;
+            }
+            self.cycle_offset = Some(elapsed);
+
             let prev_index = (self.next_pos_index + count - 1) % count;
 
-            let destination = self.positions[prev_index]
-                .lerp(self.positions[self.next_pos_index], t);
-            let delta_destination = destination - self.position.translation;
-
-            let platform_collider = 
-                physics_world.collider_set.get(self.collider_handle).unwrap();
-                
-            let ouput = self.controller.move_shape(
-                dt,
-                &physics_world.broad_phase.as_query_pipeline(
-                    physics_world.narrow_phase.query_dispatcher(),
-                    &physics_world.rigid_body_set,
-                    &physics_world.collider_set,
-                    rapier2d::pipeline::QueryFilter::default()
-                        .groups(platform_groups())
-                        .exclude_collider(self.collider_handle)
-                ),
-                platform_collider.shape(),
-                &self.position,
-                delta_destination,
-                |_| {}
-            );
-
-            let prev_pos = self.position.translation;
-
-            self.position.translation += ouput.translation;
-
-            self.displacement = self.position.translation - prev_pos;
-
-            {
-                let platform_collider = physics_world.collider_set.get_mut(self.collider_handle).unwrap();
-                platform_collider.set_position(self.position);
-            }
-
-            if t >= 1.0 {
-                self.next_pos_index = (self.next_pos_index + 1) % count;
-                self.cycle_offset = Some(0.0);
-            } else {
-                self.cycle_offset = Some(elapsed);
-            }
-            
-            println!("{:?} c: {:?}", self.position.translation, t);
+            self.position.translation = self.positions[prev_index]
+                .lerp(self.positions[self.next_pos_index], elapsed / length);
         }
+
+        if !self.destroyable {
+            let mut new_pose = self.position;
+            new_pose.translation += self.offset;
+            self.displacement = new_pose.translation - current;
+
+            physics_world
+                .collider_set
+                .get_mut(self.collider_handle)
+                .unwrap()
+                .set_position(new_pose);
+
+            return;
+        }
+
+        let mut t = 0.0;
+
+        let effector = physics_world.collider_set.get(*effector_handle).unwrap();
+        let effector_position = effector.translation();
+
+
+        if physics_world.narrow_phase.intersection_pair(*effector_handle, self.collider_handle) == Some(true) {
+            let radius = effector.shape().as_ball().unwrap().radius;
+
+            let platform = physics_world.collider_set.get(self.collider_handle).unwrap();
+            let closest = platform
+                .shape()
+                .project_point(platform.position(), effector_position, true)
+                .point;
+
+            let distance = closest.distance(effector_position);
+            t =  ((1.0 - distance / radius) / 10.0).clamp(0.0, 1.0);
+
+        }
+
+        let current = self.position.translation + self.offset;
+
+        match player_form {
+            PlayerForm::BlackHole => {
+                let bh_strenght = 4.5;
+                let amount = (t * bh_strenght * dt).min(2.0);
+
+                self.offset = 
+                    current.lerp(effector_position, amount)
+                        - self.position.translation;
+
+                self.offset = self.offset.lerp(Vec2::ZERO, 0.01) 
+                        - self.position.translation;
+            }
+            PlayerForm::Normal | PlayerForm::WhiteHole => {
+                self.offset = self.offset.lerp(Vec2::ZERO, 0.01);
+            }
+        }
+
+        let mut new_pose = self.position;
+        new_pose.translation += self.offset;
+        self.displacement = new_pose.translation - current;
+
+        physics_world
+            .collider_set
+            .get_mut(self.collider_handle)
+            .unwrap()
+            .set_position(new_pose);
     }
 }
 
@@ -111,10 +147,16 @@ impl RawPlatformComponent {
             slide: true,
             max_slope_climb_angle: 60.0f32.to_radians(),
             offset: rapier2d::control::CharacterLength::Absolute(0.01),
+            snap_to_ground: None,
             ..Default::default()
         };
 
-        let collider = self.shape.create_collider(Pose2::new( self.positions[0], 0.0));
+        let mut collider = self.shape.create_collider(Pose2::new( self.positions[0], 0.0));
+        collider.set_active_collision_types(
+                ActiveCollisionTypes::default()
+            | ActiveCollisionTypes::FIXED_FIXED
+            | ActiveCollisionTypes::KINEMATIC_FIXED,
+        );
 
         let collider_handle = collider_set.insert(collider);
 
@@ -124,8 +166,9 @@ impl RawPlatformComponent {
             collider_handle,
             destroyable: self.destroyable,
             moving: self.moving,
-            positions: self.positions,
-            next_pos_index: 0,
+            positions: self.positions.clone(),
+            offset: Vec2::ZERO,
+            next_pos_index: 1 % self.positions.len(),
             cycle_length: self.cycle_length,
             cycle_offset: if self.moving { Some(0.0) } else { None },
             speed: self.speed,

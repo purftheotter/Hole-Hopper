@@ -16,7 +16,7 @@ pub fn apply_player_inputs(
         if player_component.grounded {
             air_straif_multi = 1.0;
         }else {
-            air_straif_multi = 0.5;
+            air_straif_multi = 0.2;
         }
 
         player_component.velocity += Vec2::new(
@@ -36,7 +36,8 @@ pub fn apply_player_inputs(
         }
 
         if player_component.input.jump && player_component.grounded {
-            player_component.velocity += vec2(0.0, -500.0) * dt;
+            player_component.velocity += vec2(0.0, -8.5);
+            player_component.grounded = false;
         }
     }
 }
@@ -48,11 +49,14 @@ pub fn apply_player_movement(
     dt: f32,
 ) {
     if let Some(player_component) = &mut entity.player_component{
-
         let movement = (player_component.velocity * dt) + platform_movement;
 
         let player_collider =
-            physics_world.collider_set.get(player_component.collider_handle).unwrap();
+            physics_world.collider_set.get(
+                player_component.hitbox_collider_handle
+            ).unwrap();
+
+        let mut hit_wall = false;
 
         let ouput = player_component.controller.move_shape(
             dt,
@@ -62,23 +66,35 @@ pub fn apply_player_movement(
                 &physics_world.collider_set,
                 rapier2d::pipeline::QueryFilter::default()
                     .groups(player_groups())
-                    .exclude_collider(player_component.collider_handle)),
+                    .exclude_collider(player_component.hitbox_collider_handle)),
                 player_collider.shape(),
             &player_component.position,
             movement,
-            |_| {}
+            |c| {
+                if c.hit.normal1.x.abs() > 0.9 {
+                    hit_wall = true;
+                }
+            }
         );
 
         player_component.position.translation += ouput.translation;
 
-
-
         {
-            let player_collider = physics_world.collider_set.get_mut(player_component.collider_handle).unwrap();
+            let player_collider = physics_world.collider_set.get_mut(player_component.hitbox_collider_handle).unwrap();
             player_collider.set_position(player_component.position);
         }
 
-        player_component.grounded = ouput.grounded || ouput.is_sliding_down_slope;
+        {
+            let effect_sensor = physics_world.collider_set.get_mut(player_component.effector_sensor_handle).unwrap();
+            effect_sensor.set_position(player_component.position);
+        }
+
+        player_component.grounded = (ouput.grounded || ouput.is_sliding_down_slope) 
+            && player_component.velocity.y > 0.0;
+
+        if !player_component.grounded {
+            player_component.standing_on = None;
+        }
 
         if player_component.grounded && player_component.velocity.y >= 0.0 {
             player_component.velocity.y = 0.0;
@@ -86,7 +102,7 @@ pub fn apply_player_movement(
 
             let filter = rapier2d::pipeline::QueryFilter::default()
                 .groups(player_groups())
-                .exclude_collider(player_component.collider_handle);
+                .exclude_collider(player_component.hitbox_collider_handle);
             let queries = physics_world.broad_phase.as_query_pipeline(
                 physics_world.narrow_phase.query_dispatcher(),
                 &physics_world.rigid_body_set,
@@ -94,7 +110,7 @@ pub fn apply_player_movement(
                 filter
             );
             let shape =
-                physics_world.collider_set[player_component.collider_handle].shape();
+                physics_world.collider_set[player_component.hitbox_collider_handle].shape();
             player_component.standing_on = queries
                 .cast_shape(
                     &player_component.position,
@@ -105,13 +121,14 @@ pub fn apply_player_movement(
                 .map(|(handle, _)| handle);
         }
 
-        if movement.x > ouput.translation.x {
+        if movement.y < 0.0 && ouput.translation.y > movement.y + 0.001 {
             player_component.velocity.y = 0.0;
-            player_component.grounded = false;
-        }else if movement.x < ouput.translation.x {
-            player_component.velocity.y = 0.0;
-            player_component.grounded = false;
         }
+
+        if hit_wall {
+            player_component.velocity.x = 0.0;
+        }
+
     }
 }
 

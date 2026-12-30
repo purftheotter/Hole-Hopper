@@ -44,7 +44,6 @@ impl Game {
         //Create window
         let window = video_subsystem
             .window("WOG", screen_width, screen_height)
-            .fullscreen_desktop()
             .build()
             .unwrap();
 
@@ -112,8 +111,20 @@ impl Game {
 
         self.render_context.assets.load_texture(
             &texture_creator,
-            "player",
-            "assets/textures/player.png"
+            "player_normal",
+            "assets/textures/player_normal.png"
+        )?;
+
+        self.render_context.assets.load_texture(
+            &texture_creator,
+            "player_blackhole",
+            "assets/textures/player_blackhole.png",
+        )?;
+
+        self.render_context.assets.load_texture(
+            &texture_creator,
+            "player_whitehole",
+            "assets/textures/player_whitehole.png",
         )?;
 
         Ok(())
@@ -146,7 +157,6 @@ impl Game {
         let player = spawn_player(
             Pose2::new(level.player_spawn_point, 0.0),
             &mut self.physics_world.collider_set,
-            &self.render_context.assets,
         );
 
         self.add_entity(player, true);
@@ -168,7 +178,7 @@ impl Game {
             platforms: vec![
                 RawPlatformComponent {
                     destroyable: true,
-                    moving: true,
+                    moving: false,
                     positions: vec![
                         Vec2::new(0.0, 6.0),
                         Vec2::new(10.0, 6.0),
@@ -179,7 +189,7 @@ impl Game {
                     shape: crate::components::platform::PlatformShape::cuboid(Vec2::new(20.0, 2.0)),
                 },
                 RawPlatformComponent {
-                    destroyable: true,
+                    destroyable: false,
                     moving: false,
                     positions: vec![
                         Vec2::new(0.0, 11.0)
@@ -189,22 +199,10 @@ impl Game {
                     respawn_length: 4.0,
                     shape: crate::components::platform::PlatformShape::cuboid(Vec2::new(40.0, 2.0))
                 },
-                RawPlatformComponent {
-                    destroyable: true,
-                    moving: false,
-                    positions: vec![
-                        Vec2::new(0.0, -7.0)
-                    ],
-                    cycle_length: None,
-                    speed: None,
-                    respawn_length: 4.0,
-                    shape: crate::components::platform::PlatformShape::cuboid(Vec2::new(40.0, 2.0))
-                }
-
             ]
         };
 
-        export_level_to_file(&level, "assets/levels/level_1.json")?;
+        export_level_to_file(&level, "assets/levels/test_bh_wh.json")?;
 
         Ok(())
     }
@@ -216,7 +214,7 @@ impl Game {
 
         self.create_level()?;
 
-        let level = import_level("assets/levels/level_1.json").map_err(|e| e.to_string())?;
+        let level = import_level("assets/levels/test_bh_wh.json").map_err(|e| e.to_string())?;
        
         self.load_level(level)?;
 
@@ -305,12 +303,28 @@ impl Game {
     }
 
     pub fn update_platforms(&mut self, dt: f32) {
-        for entity in self.entities.iter_mut() {
-            if let Some(platform_component) = &mut entity.platform_component {
-                platform_component.update(dt, &mut self.physics_world);
+        if let Some(player_id) = self.player_id {
+            let player_index = self.index_of(player_id).unwrap();
+            let player_form = self.entities[player_index]
+                .player_component.as_ref()
+                .unwrap()
+                .form;
+            let effector_handle = self.entities[player_index]
+                .player_component.as_ref()
+                .unwrap()
+                .effector_sensor_handle;
+                
+            for entity in self.entities.iter_mut() {
+                if let Some(platform_component) = &mut entity.platform_component {
+                    platform_component.update(
+                        dt,
+                        &mut self.physics_world,
+                        &effector_handle,
+                        &player_form
+                    );
+                }
             }
         }
-
     }
 
     pub fn update_player(&mut self, dt: f32) {
@@ -325,7 +339,31 @@ impl Game {
                     .find(|p| p.collider_handle == handle))
                 .map_or(Vec2::ZERO, |p| p.displacement);
 
+            let platforms: Vec<_> = self.entities.iter()
+                .filter_map(|e| e.platform_component.as_ref())
+                .map(|p| p.collider_handle)
+                .collect();
+
             let player = &mut self.entities[player_index];
+
+            if let Some(pc) = player.player_component.as_mut() {
+                let hitbox = pc.hitbox_collider_handle;
+                for &handle in &platforms {
+                    if Some(handle) == pc.standing_on { continue; } 
+                    let platform = &self.physics_world.collider_set[handle];
+                    let shape = self.physics_world.collider_set[hitbox].shape();
+                    if let Ok(Some(c)) = rapier2d::parry::query::contact(
+                        platform.position(), platform.shape(),
+                        &pc.position, shape,
+                        0.0,
+                    ) {
+                        if c.dist < 0.0 {
+                            pc.position.translation += c.normal1 * (0.01 - c.dist);
+                        }
+                    }
+                }
+            }
+
             apply_player_inputs(player, dt);
             apply_player_movement(player, &mut self.physics_world, platform_movement, dt);
         }

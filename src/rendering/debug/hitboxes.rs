@@ -12,9 +12,7 @@ pub fn render_hitbox(
     physics_world:&PhysicsWorld,
     render_context: &mut RenderContext,
 ) ->Result<(), String> {
-
     for (_handle, collider) in physics_world.collider_set.iter() {
-        if collider.is_sensor() {continue;}
         let shape = collider.shape();
         
         match shape.as_typed_shape() {

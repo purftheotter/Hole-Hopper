@@ -1,8 +1,10 @@
+use rapier2d::math::Pose;
 use sdl2::pixels::Color;
 use sdl2::rect::*;
 
 use rapier2d::geometry::{ColliderSet, TypedShape};
 
+use crate::components::player::*;
 use crate::entity::*;
 
 use crate::render_context::RenderContext;
@@ -16,7 +18,12 @@ pub fn render_player(
             let entity_transform = 
         render_context.world_to_screen(player_component.position.translation);
 
-        if let Some(texture) = render_context.assets.get_texture(&player_component.sprite.texture_id) {
+        if let Some(texture) = render_context.assets.get_texture(&
+            match player_component.form {
+                PlayerForm::Normal => {"player_normal"}
+                PlayerForm::BlackHole => {"player_blackhole"}
+                PlayerForm::WhiteHole => {"player_whitehole"}
+            }) {
             let screen_width =
                 render_context.world_to_screen_scale(5.0);
             let screen_height =
@@ -55,7 +62,7 @@ pub fn render_platform(
     render_context: &mut RenderContext,
 ) -> Result<(), String> {
     if let Some(platform_component) = &entity.platform_component {
-        let pose = &platform_component.position;
+        let pose = &Pose::new(&platform_component.position.translation + &platform_component.offset, 0.0);
         let platform_collider = 
             collider_set.get(platform_component.collider_handle).unwrap();
         match platform_collider.shape().as_typed_shape() {

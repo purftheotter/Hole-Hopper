@@ -32,6 +32,15 @@ pub fn player_input(
         player.input.to_normal = true;
     }
 
+    if keyboard_state.is_scancode_pressed(Scancode::E)
+    {
+        player.input.to_blackhole = true;
+    }
+    if keyboard_state.is_scancode_pressed(Scancode::Q)
+    {
+        player.input.to_whitehole = true;
+    }
+
     if keyboard_state.is_scancode_pressed(Scancode::D)
         || keyboard_state.is_scancode_pressed(Scancode::Right)
     {

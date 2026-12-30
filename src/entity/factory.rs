@@ -2,49 +2,52 @@ use rapier2d::prelude::*;
 
 use crate::components::platform::PlatformComponent;
 use crate::components::player::PlayerInput;
-use crate::components::sprite::Sprite;
 use crate::components::*;
 use crate::entity::*;
 use crate::physics_world::collision_groups::*;
-use crate::rendering::Assets;
 use crate::components::player::PlayerForm;
 
 //spawning functions here
 pub fn spawn_player(
     spawn_pos:Pose2,
     collider_set: &mut ColliderSet,
-    assets: &Assets,
 ) -> Entity {
     let controller = rapier2d::control::KinematicCharacterController {
         slide: true,
         max_slope_climb_angle: 60.0f32.to_radians(),
         offset: rapier2d::control::CharacterLength::Absolute(0.01),
-        up: -Vec2::NEG_Y,
+        up: -Vec2::Y,
         ..Default::default()
     };
 
-    let collider = 
+    let effector_sensor = 
+        ColliderBuilder::ball(8.0)
+        .sensor(true)
+        .collision_groups(player_groups())
+        .build();
+
+    let effector_sensor_handle = collider_set.insert(effector_sensor);
+
+    let hitbox_collider = 
         ColliderBuilder::new(SharedShape::cuboid(1.0, 3.0))
         .collision_groups(player_groups())
         .build();
 
-    let collider_handle = collider_set.insert(collider);
-
-    let sprite = Sprite::new(assets, "player".to_string()).unwrap();
+    let hitbox_collider_handle = collider_set.insert(hitbox_collider);
 
     let player_entity = Entity {
         entity_type: EntityType::Player,
         player_component: Some(
             player::PlayerComponent {
                 controller,
-                collider_handle,
+                hitbox_collider_handle,
+                effector_sensor_handle,
                 position: spawn_pos,
                 velocity: Vec2::ZERO,
                 grounded: false,
                 standing_on: None,
                 form: PlayerForm::Normal,
                 input: PlayerInput::new(),
-                sprite,
             }
         ),
         id: EntityId::PLACEHOLDER,
@@ -88,7 +91,8 @@ pub fn create_platform(
             destroyable,
             moving,
             positions,
-            next_pos_index: 0,
+            offset: Vec2::ZERO,
+            next_pos_index: 1,
             cycle_length,
             cycle_offset: if moving { Some(0.0) } else { None },
             speed,

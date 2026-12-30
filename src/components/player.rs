@@ -1,7 +1,5 @@
 use rapier2d::{control::KinematicCharacterController, geometry::ColliderHandle, math::{Pose, Vec2}};
 
-use crate::components::sprite::Sprite;
-
 #[derive(Debug, Clone, Copy)]
 pub enum PlayerForm {
     Normal,
@@ -43,11 +41,11 @@ pub struct PlayerComponent{
     pub controller: KinematicCharacterController,
     pub position: Pose,
     pub velocity: Vec2,
-    pub collider_handle: ColliderHandle,
+    pub hitbox_collider_handle: ColliderHandle,
+    pub effector_sensor_handle: ColliderHandle,
     pub grounded: bool,
     pub standing_on: Option<ColliderHandle>,
     pub form: PlayerForm,
     pub input: PlayerInput,
-    pub sprite: Sprite,
 }
 
